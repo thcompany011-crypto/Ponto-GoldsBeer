@@ -22,6 +22,7 @@ let dadosRelatorioAtual = null; // dados usados para exportar PDF/CSV do último
 let minhasBatidasCache = []; // últimas batidas do colaborador logado, para popular o modal de solicitação
 let messaging = null;
 let pushInicializado = false;
+let intervaloRelatorioSemanal = null;
 
 const JORNADA_PADRAO = [0, 8, 8, 8, 8, 8, 0]; // usada apenas se o colaborador ainda não tiver jornada cadastrada
 
@@ -631,7 +632,19 @@ document.addEventListener("DOMContentLoaded", () => {
                 carregarSolicitacoesPendentes();
             }
             await carregarHistorico(usuarioLogadoUid);
-            if (!ehAdmin) await carregarRelatorioSemanalColaborador();
+            if (!ehAdmin) {
+                await carregarRelatorioSemanalColaborador();
+                if (!intervaloRelatorioSemanal) {
+                    intervaloRelatorioSemanal = setInterval(() => {
+                        const secaoRelatorio = document.getElementById("secao-relatorio-semanal");
+                        const horarioAtual = obterAgoraSaoPaulo();
+                        if (secaoRelatorio?.dataset.aguardando === "true" &&
+                            horarioAtual.data.getDay() === 1 && horarioAtual.hora >= 9) {
+                            carregarRelatorioSemanalColaborador();
+                        }
+                    }, 30000);
+                }
+            }
             carregarMinhasSolicitacoes(usuarioLogadoUid);
             atualizarVisibilidadeBotaoLembretes();
             if (Notification.permission === "granted") inicializarNotificacoesPush(usuarioLogadoUid, false);
@@ -1881,6 +1894,7 @@ async function carregarRelatorioSemanalColaborador() {
     const inicioSemanaAtual = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() - segundaAntesDaSemanaAtual);
     const liberacaoSegunda = agora.getDay() === 1 && horarioBrasil.hora < 9;
     if (liberacaoSegunda) {
+        secao.dataset.aguardando = "true";
         status.textContent = "O novo relatório da semana anterior será liberado hoje às 9h.";
         container.innerHTML = "";
         document.getElementById("btnBaixarRelatorioSemanalPDF").style.display = "none";
@@ -1888,6 +1902,7 @@ async function carregarRelatorioSemanalColaborador() {
         return;
     }
 
+    secao.dataset.aguardando = "false";
     const inicio = new Date(inicioSemanaAtual);
     inicio.setDate(inicio.getDate() - 7);
     const fim = new Date(inicioSemanaAtual);
