@@ -1847,6 +1847,20 @@ async function gerarRelatorio(opcoes = {}) {
     }
 }
 
+function obterAgoraSaoPaulo() {
+    const partes = new Intl.DateTimeFormat("en-US", {
+        timeZone: "America/Sao_Paulo",
+        year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", second: "2-digit",
+        hourCycle: "h23"
+    }).formatToParts(new Date());
+    const valores = Object.fromEntries(partes.map(parte => [parte.type, parte.value]));
+    return {
+        data: new Date(Number(valores.year), Number(valores.month) - 1, Number(valores.day)),
+        hora: Number(valores.hour)
+    };
+}
+
 function obterDataISOlocal(data) {
     const ano = data.getFullYear();
     const mes = String(data.getMonth() + 1).padStart(2, "0");
@@ -1861,10 +1875,11 @@ async function carregarRelatorioSemanalColaborador() {
     if (!secao || !status || !container || !usuarioLogadoUid || ehAdmin) return;
 
     secao.style.display = "block";
-    const agora = new Date();
+    const horarioBrasil = obterAgoraSaoPaulo();
+    const agora = horarioBrasil.data;
     const segundaAntesDaSemanaAtual = (agora.getDay() + 6) % 7;
     const inicioSemanaAtual = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() - segundaAntesDaSemanaAtual);
-    const liberacaoSegunda = agora.getDay() === 1 && (agora.getHours() < 9);
+    const liberacaoSegunda = agora.getDay() === 1 && horarioBrasil.hora < 9;
     if (liberacaoSegunda) {
         status.textContent = "O novo relatório da semana anterior será liberado hoje às 9h.";
         container.innerHTML = "";
@@ -1888,6 +1903,7 @@ async function carregarRelatorioSemanalColaborador() {
     btnImagem.style.display = "none";
     document.getElementById("dataInicioRelatorio").value = inicioISO;
     document.getElementById("dataFimRelatorio").value = fimISO;
+    usuariosMap[usuarioLogadoUid] = perfisMap[usuarioLogadoUid]?.nome || usuariosMap[usuarioLogadoUid] || "Meu Relatório";
 
     const gerado = await gerarRelatorio({ uid: usuarioLogadoUid, containerId: "container-relatorio-semanal" });
     if (gerado) {
