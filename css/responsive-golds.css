@@ -815,8 +815,8 @@ body.pagina-dashboard.gb-colaborador-view #painel-colaborador .gb-option-grid .b
 }
 
 body.pagina-dashboard.gb-colaborador-view #painel-colaborador .gb-option-grid .btn-agenda {
-    border-color: rgba(167,139,250,.66);
-    color: #ddd6fe;
+    border-color: #3b506e;
+    color: #e5edf7;
 }
 
 .gb-install-tools {
