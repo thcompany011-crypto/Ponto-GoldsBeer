@@ -352,6 +352,35 @@
 
 
         <!-- =================================================
+             RELATÓRIO SEMANAL DO COLABORADOR
+        ================================================== -->
+        <div class="card" id="secao-relatorio-semanal" style="display:none;">
+            <h3>
+                <i class="fa-solid fa-file-lines" style="color:var(--gold-orange);"></i>
+                Meu Relatório Semanal de Horas
+            </h3>
+            <p id="status-relatorio-semanal" style="color:var(--text-muted);margin:0 0 15px;">
+                Verificando disponibilidade do relatório...
+            </p>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:15px;">
+                <button id="btnBaixarRelatorioSemanalPDF" class="btn-primary" style="display:none;background:#dc2626;color:#fff;">
+                    <i class="fa-solid fa-file-pdf"></i>
+                    Baixar PDF
+                </button>
+                <button id="btnBaixarRelatorioSemanalImagem" class="btn-primary" style="display:none;background:#059669;color:#fff;">
+                    <i class="fa-solid fa-image"></i>
+                    Baixar Imagem
+                </button>
+                <button id="btnAtualizarRelatorioSemanal" class="btn-primary">
+                    <i class="fa-solid fa-rotate"></i>
+                    Atualizar
+                </button>
+            </div>
+            <div id="container-relatorio-semanal" class="container-relatorio"></div>
+        </div>
+
+
+        <!-- =================================================
              HISTÓRICO
         ================================================== -->
 
