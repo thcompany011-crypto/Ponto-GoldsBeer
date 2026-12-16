@@ -863,9 +863,31 @@ document.addEventListener("DOMContentLoaded", () => {
 // ==========================================================
 
 async function mapearUsuarios() {
-    const qSnap = await getDocs(collection(db, "usuarios"));
     usuariosMap = {};
     perfisMap = {};
+
+    // Administradores podem consultar a coleção completa. Colaboradores
+    // leem somente o próprio documento, conforme as regras do Firestore.
+    if (!ehAdmin) {
+        if (!usuarioLogadoUid) return;
+        const perfilSnapshot = await getDoc(doc(db, "usuarios", usuarioLogadoUid));
+        if (!perfilSnapshot.exists()) return;
+
+        const d = perfilSnapshot.data();
+        usuariosMap[usuarioLogadoUid] = d.nome || d.email || "(sem nome)";
+        perfisMap[usuarioLogadoUid] = {
+            nome: d.nome || d.email || "(sem nome)",
+            email: d.email || "",
+            cargo: d.cargo || d.role || "colaborador",
+            jornadaSemanal: Array.isArray(d.jornadaSemanal) ? d.jornadaSemanal : null,
+            horariosSemanais: Array.isArray(d.horariosSemanais) ? d.horariosSemanais : null,
+            valorHoraExtra: typeof d.valorHoraExtra === "number" ? d.valorHoraExtra : 0,
+            ativo: d.ativo !== false
+        };
+        return;
+    }
+
+    const qSnap = await getDocs(collection(db, "usuarios"));
     qSnap.forEach((docSnap) => {
         const d = docSnap.data();
         usuariosMap[docSnap.id] = d.nome || d.email || "(sem nome)";
