@@ -729,6 +729,11 @@ body.pagina-dashboard.gb-colaborador-view #painel-colaborador .btn-ponto i {
     -webkit-tap-highlight-color: transparent;
 }
 
+.gb-accordion > summary:focus-visible {
+    outline: 2px solid #f5b82e;
+    outline-offset: -3px;
+}
+
 .gb-accordion > summary::-webkit-details-marker {
     display: none;
 }
@@ -809,7 +814,7 @@ body.pagina-dashboard.gb-colaborador-view #painel-colaborador .gb-option-grid .b
     background: rgba(245,184,46,.075);
 }
 
-body.pagina-dashboard #painel-colaborador .gb-option-grid .btn-agenda {
+body.pagina-dashboard.gb-colaborador-view #painel-colaborador .gb-option-grid .btn-agenda {
     border-color: rgba(167,139,250,.66);
     color: #ddd6fe;
 }
