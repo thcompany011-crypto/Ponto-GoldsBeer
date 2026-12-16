@@ -607,7 +607,7 @@ body.pagina-dashboard.gb-colaborador-view #painel-colaborador .dashboard-logo {
     object-fit: contain;
 }
 
-body.pagina-dashboard.gb-colaborador-view body.pagina-dashboard.gb-colaborador-view #painel-colaborador .dashboard-brand-copy {
+body.pagina-dashboard.gb-colaborador-view #painel-colaborador .dashboard-brand-copy {
     display: flex;
     flex-direction: column;
     align-items: flex-end;
@@ -615,7 +615,7 @@ body.pagina-dashboard.gb-colaborador-view body.pagina-dashboard.gb-colaborador-v
     text-align: right;
 }
 
-body.pagina-dashboard.gb-colaborador-view body.pagina-dashboard.gb-colaborador-view body.pagina-dashboard.gb-colaborador-view #painel-colaborador .dashboard-brand-subtitle {
+body.pagina-dashboard.gb-colaborador-view #painel-colaborador .dashboard-brand-subtitle {
     color: #f8fafc;
     font-size: clamp(.82rem, 1.25vw, 1.08rem);
     font-weight: 800;
@@ -623,7 +623,7 @@ body.pagina-dashboard.gb-colaborador-view body.pagina-dashboard.gb-colaborador-v
     line-height: 1.25;
 }
 
-body.pagina-dashboard.gb-colaborador-view body.pagina-dashboard.gb-colaborador-view body.pagina-dashboard.gb-colaborador-view #painel-colaborador .dashboard-brand-company {
+body.pagina-dashboard.gb-colaborador-view #painel-colaborador .dashboard-brand-company {
     margin: 0;
     color: #cbd5e1;
     font-size: .72rem;
@@ -1221,16 +1221,16 @@ body.pagina-dashboard #painel-colaborador .gb-option-grid .btn-agenda {
         max-width: 210px;
     }
 
-    body.pagina-dashboard.gb-colaborador-view body.pagina-dashboard.gb-colaborador-view #painel-colaborador .dashboard-brand-copy {
+    body.pagina-dashboard.gb-colaborador-view #painel-colaborador .dashboard-brand-copy {
         gap: 5px;
     }
 
-    body.pagina-dashboard.gb-colaborador-view body.pagina-dashboard.gb-colaborador-view body.pagina-dashboard.gb-colaborador-view #painel-colaborador .dashboard-brand-subtitle {
+    body.pagina-dashboard.gb-colaborador-view #painel-colaborador .dashboard-brand-subtitle {
         font-size: clamp(.66rem, 2.5vw, .86rem);
         letter-spacing: .12em;
     }
 
-    body.pagina-dashboard.gb-colaborador-view body.pagina-dashboard.gb-colaborador-view body.pagina-dashboard.gb-colaborador-view #painel-colaborador .dashboard-brand-company {
+    body.pagina-dashboard.gb-colaborador-view #painel-colaborador .dashboard-brand-company {
         font-size: clamp(.53rem, 1.9vw, .68rem);
         letter-spacing: .09em;
     }
@@ -1387,7 +1387,7 @@ body.pagina-dashboard #painel-colaborador .gb-option-grid .btn-agenda {
         padding-left: 9px;
     }
 
-    body.pagina-dashboard.gb-colaborador-view body.pagina-dashboard.gb-colaborador-view body.pagina-dashboard.gb-colaborador-view #painel-colaborador .dashboard-brand-subtitle {
+    body.pagina-dashboard.gb-colaborador-view #painel-colaborador .dashboard-brand-subtitle {
         letter-spacing: .07em;
     }
 
