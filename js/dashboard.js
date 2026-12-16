@@ -600,6 +600,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
             await Promise.all([mapearUsuarios(), carregarFeriados()]);
 
+            const layoutColaborador = document.getElementById("layout-colaborador");
+            const saudacaoColaborador = document.getElementById("saudacao-colaborador");
+            if (ehAdmin) {
+                if (layoutColaborador) layoutColaborador.style.display = "none";
+            } else if (saudacaoColaborador) {
+                const nomeColaborador = dadosBanco.nome || perfisMap[user.uid]?.nome || usuariosMap[user.uid] || "Colaborador";
+                saudacaoColaborador.textContent = "Olá, " + nomeColaborador;
+            }
+
             if (ehAdmin) {
                 if (secaoCadastro) secaoCadastro.style.display = "block";
                 // Auditoria e relatórios ficam visíveis diretamente para o administrador.
@@ -1267,6 +1276,11 @@ async function carregarMinhasSolicitacoes(uid) {
     querySnapshot.forEach((docSnap) => solicitacoes.push({ id: docSnap.id, ...docSnap.data() }));
     solicitacoes.sort((a, b) => new Date(b.criadoEm) - new Date(a.criadoEm));
 
+    const contadorMinhasSolicitacoes = document.getElementById("contador-minhas-solicitacoes");
+    if (contadorMinhasSolicitacoes) {
+        contadorMinhasSolicitacoes.textContent = solicitacoes.length + (solicitacoes.length === 1 ? " solicitação" : " solicitações");
+    }
+
     lista.innerHTML = "";
     if (solicitacoes.length === 0) {
         lista.innerHTML = `<li style="justify-content:center; color: var(--text-muted);">Nenhuma solicitação enviada ainda.</li>`;
@@ -1275,6 +1289,7 @@ async function carregarMinhasSolicitacoes(uid) {
 
     solicitacoes.forEach((sol) => {
         const li = document.createElement("li");
+        li.className = "gb-request-card";
         const badgeMap = {
             pendente: { classe: "badge-neutro", texto: "Pendente" },
             aprovado: { classe: "badge-positivo", texto: "Aprovado" },
@@ -1283,10 +1298,14 @@ async function carregarMinhasSolicitacoes(uid) {
         const badge = badgeMap[sol.status] || badgeMap.pendente;
 
         const info = document.createElement("div");
+        const motivoSolicitacao = String(sol.motivo || "").trim();
+        const linhaMotivo = motivoSolicitacao && motivoSolicitacao !== "."
+            ? '<div style="color:#a8b5c8;font-size:0.85em;margin-top:4px;">Motivo: ' + motivoSolicitacao + '</div>'
+            : "";
         info.innerHTML = `
             <div>${descreverSolicitacao(sol)} <span class="badge ${badge.classe}" style="margin-left:8px;">${badge.texto}</span></div>
-            <div style="color:#64748b; font-size:0.85em; margin-top:4px;">Motivo: ${sol.motivo}</div>
-            ${sol.status === "rejeitado" && sol.respostaAdmin ? `<div style="color:#ef4444; font-size:0.85em; margin-top:4px;">Resposta do admin: ${sol.respostaAdmin}</div>` : ""}
+            ${linhaMotivo}
+            ${sol.status === "rejeitado" && sol.respostaAdmin ? `<div style="color:#fda4af; font-size:0.85em; margin-top:4px;">Resposta do admin: ${sol.respostaAdmin}</div>` : ""}
         `;
         li.appendChild(info);
 
@@ -1958,8 +1977,121 @@ function formatarHorasRelatorio(horas) {
     return h === 0 ? `${sinal}${m}m` : `${sinal}${h}h${m ? ` ${m}m` : ""}`;
 }
 
+
+function renderizarRelatorioSemanalTela(container, d) {
+    const nomeFiltro = d.filtroUid ? (usuariosMap[d.filtroUid] || "Colaborador") : "Todos os colaboradores";
+    const totais = d.totais;
+    let tela = '<div class="gb-report-screen">';
+    tela += '<div class="gb-report-person">' + nomeFiltro + '</div>';
+    tela += '<div class="gb-report-metrics">';
+    tela += '<div class="gb-metric"><span>Dias</span><strong>' + totais.diasTrabalhados + '</strong></div>';
+    tela += '<div class="gb-metric"><span>Trabalhadas</span><strong>' + formatarHorasRelatorio(totais.trabalhadas) + '</strong></div>';
+    tela += '<div class="gb-metric"><span>Previstas</span><strong>' + formatarHorasRelatorio(totais.prevista) + '</strong></div>';
+    tela += '<div class="gb-metric gb-metric-extra"><span>Extras</span><strong>' + formatarHorasRelatorio(totais.excedenteHoras) + '</strong></div>';
+    tela += '<div class="gb-metric gb-metric-pending"><span>Pendentes</span><strong>' + formatarHorasRelatorio(totais.pendenteHoras) + '</strong></div>';
+    tela += '<div class="gb-metric gb-metric-value"><span>Valor extra</span><strong>' + formatarMoeda(totais.valorExtra) + '</strong></div>';
+    tela += '</div>';
+
+    for (const l of d.linhas) {
+        let cardsDias = "";
+        let linhasTabela = "";
+        l.detalheDiario.forEach((item) => {
+            const pares = item.pares.length ? item.pares : [{ entrada: "--:--", saida: "--:--" }];
+            const temEntrada = pares.some((par) => par.entrada && par.entrada !== "--:--");
+            const semEntrada = !temEntrada;
+            const saldo = item.excedenteDia > 0
+                ? "+" + formatarHorasRelatorio(item.excedenteDia)
+                : (item.pendenteDia > 0 ? "-" + formatarHorasRelatorio(item.pendenteDia) : "0m");
+            const classeSaldo = item.excedenteDia > 0 ? "gb-report-positive" : (item.pendenteDia > 0 ? "gb-report-negative" : "");
+            const diaData = item.diaSemana + " " + item.data + (item.feriado ? " • FERIADO" : "");
+            let paresCelular = "";
+            let paresEntrada = "";
+            let paresSaida = "";
+            pares.forEach((par) => {
+                paresCelular += '<span>' + par.entrada + ' → ' + par.saida + '</span>';
+                paresEntrada += '<span class="gb-report-time-pair">' + par.entrada + '</span>';
+                paresSaida += '<span class="gb-report-time-pair">' + par.saida + '</span>';
+            });
+            const seloSemEntrada = semEntrada ? '<span class="gb-no-entry">Sem entrada</span>' : "";
+            cardsDias += '<article class="gb-day-card">';
+            cardsDias += '<div class="gb-day-card-main">';
+            cardsDias += '<strong class="gb-day-date">' + diaData + '</strong>';
+            cardsDias += '<div class="gb-day-times">' + paresCelular + '</div>';
+            cardsDias += '<div class="gb-day-meta">Trabalhado ' + formatarHorasRelatorio(item.trabalhadoHoras) + ' · Carga ' + formatarHorasRelatorio(item.cargaDia) + '</div>';
+            cardsDias += seloSemEntrada;
+            cardsDias += '</div>';
+            cardsDias += '<div class="gb-day-values"><strong class="gb-day-balance ' + classeSaldo + '">' + saldo + '</strong>';
+            cardsDias += '<strong class="gb-day-value">' + formatarMoeda(item.valorExtraDia) + '</strong></div></article>';
+
+            linhasTabela += '<tr><td>' + diaData + (semEntrada ? '<br><span class="gb-no-entry">Sem entrada</span>' : '') + '</td>';
+            linhasTabela += '<td>' + paresEntrada + '</td><td>' + paresSaida + '</td>';
+            linhasTabela += '<td>' + formatarHorasRelatorio(item.trabalhadoHoras) + '</td>';
+            linhasTabela += '<td>' + formatarHorasRelatorio(item.cargaDia) + '</td>';
+            linhasTabela += '<td class="' + classeSaldo + '">' + saldo + '</td>';
+            linhasTabela += '<td class="gb-day-value">' + formatarMoeda(item.valorExtraDia) + '</td></tr>';
+        });
+
+        tela += '<div class="gb-report-days-mobile">' + cardsDias + '</div>';
+        tela += '<div class="gb-report-table-wrap"><table class="gb-report-table"><thead><tr>';
+        tela += '<th>Data</th><th>Entrada</th><th>Saída</th><th>Trabalhado</th><th>Carga</th><th>Saldo</th><th>Valor extra</th>';
+        tela += '</tr></thead><tbody>' + linhasTabela + '</tbody></table></div>';
+        tela += '<div class="gb-report-calculated">Valor calculado (inclui feriados): <strong>' + formatarMoeda(l.valorExtra) + '</strong></div>';
+    }
+
+    tela += '<div class="gb-report-total"><strong>TOTAL DO RELATÓRIO</strong><br>';
+    tela += 'Dias trabalhados: ' + totais.diasTrabalhados +
+        ' • Trabalhadas: ' + formatarHorasRelatorio(totais.trabalhadas) +
+        ' • Previstas: ' + formatarHorasRelatorio(totais.prevista) +
+        ' • Extras: ' + formatarHorasRelatorio(totais.excedenteHoras) +
+        ' • Pendentes: ' + formatarHorasRelatorio(totais.pendenteHoras) +
+        ' • Valor extra: ' + formatarMoeda(totais.valorExtra) + '</div></div>';
+
+    // Cópia visual original, mantida fora da área de leitura para a exportação em imagem.
+    // O PDF continua sendo produzido pela função exportarParaPDF existente.
+    let exportacao = '<div id="relatorio-exportavel" style="background:#071018;color:#f8fafc;padding:24px;border-radius:16px;border:1px solid rgba(255,157,0,.35);">';
+    exportacao += '<div style="text-align:center;margin-bottom:22px;"><h2 style="margin:0;color:#ffb000;">PONTO GOLDS BEER</h2>';
+    exportacao += '<div style="margin-top:5px;color:#cbd5e1;font-weight:700;">ESPELHO DE PONTO / RELATÓRIO DE HORAS</div>';
+    exportacao += '<div style="margin-top:8px;color:#94a3b8;">' + nomeFiltro + ' • ' + d.inicioStr + ' a ' + d.fimStr + '</div></div>';
+    for (const l of d.linhas) {
+        exportacao += '<div style="margin-bottom:28px;"><h3 style="color:#ffb000;margin-bottom:10px;">' + l.nome + '</h3>';
+        exportacao += '<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:12px;">';
+        exportacao += '<div style="background:#111c26;padding:10px;border-radius:10px;">Dias<br><strong>' + l.diasTrabalhados + '</strong></div>';
+        exportacao += '<div style="background:#111c26;padding:10px;border-radius:10px;">Trabalhadas<br><strong>' + formatarHorasRelatorio(l.trabalhadas) + '</strong></div>';
+        exportacao += '<div style="background:#111c26;padding:10px;border-radius:10px;">Previstas<br><strong>' + formatarHorasRelatorio(l.prevista) + '</strong></div>';
+        exportacao += '<div style="background:#111c26;padding:10px;border-radius:10px;">Extras<br><strong>' + formatarHorasRelatorio(l.excedente) + '</strong></div>';
+        exportacao += '<div style="background:#111c26;padding:10px;border-radius:10px;">Pendentes<br><strong>' + formatarHorasRelatorio(l.pendente) + '</strong></div></div>';
+        exportacao += '<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:13px;"><thead><tr>';
+        exportacao += '<th style="text-align:left;padding:9px;border-bottom:1px solid #334155;">Data</th><th>Entrada</th><th>Saída</th><th>Trabalhado</th><th>Carga</th><th>Saldo</th><th>Valor extra</th></tr></thead><tbody>';
+        l.detalheDiario.forEach((item) => {
+            const saldo = item.excedenteDia > 0 ? "+" + formatarHorasRelatorio(item.excedenteDia) : (item.pendenteDia > 0 ? "-" + formatarHorasRelatorio(item.pendenteDia) : "0m");
+            const pares = item.pares.length ? item.pares : [{ entrada: "--:--", saida: "--:--" }];
+            pares.forEach((par, index) => {
+                exportacao += '<tr><td style="padding:8px;border-bottom:1px solid #1e293b;">' + (index === 0 ? item.diaSemana + " " + item.data + (item.feriado ? " • FERIADO" : "") : "") + '</td>';
+                exportacao += '<td style="text-align:center;padding:8px;border-bottom:1px solid #1e293b;">' + par.entrada + '</td>';
+                exportacao += '<td style="text-align:center;padding:8px;border-bottom:1px solid #1e293b;">' + par.saida + '</td>';
+                exportacao += '<td style="text-align:center;padding:8px;border-bottom:1px solid #1e293b;">' + (index === 0 ? formatarHorasRelatorio(item.trabalhadoHoras) : "") + '</td>';
+                exportacao += '<td style="text-align:center;padding:8px;border-bottom:1px solid #1e293b;">' + (index === 0 ? formatarHorasRelatorio(item.cargaDia) : "") + '</td>';
+                exportacao += '<td style="text-align:center;padding:8px;border-bottom:1px solid #1e293b;">' + (index === 0 ? saldo : "") + '</td>';
+                exportacao += '<td style="text-align:center;padding:8px;border-bottom:1px solid #1e293b;">' + (index === 0 ? formatarMoeda(item.valorExtraDia) : "") + '</td></tr>';
+            });
+        });
+        exportacao += '</tbody></table></div><div style="text-align:right;margin-top:10px;color:#cbd5e1;">Valor calculado (inclui feriados): <strong>' + formatarMoeda(l.valorExtra) + '</strong></div></div>';
+    }
+    exportacao += '<div style="border-top:1px solid #334155;padding-top:15px;margin-top:10px;"><strong style="color:#ffb000;">TOTAL DO RELATÓRIO</strong><br>';
+    exportacao += 'Dias trabalhados: ' + totais.diasTrabalhados + ' • Trabalhadas: ' + formatarHorasRelatorio(totais.trabalhadas) +
+        ' • Previstas: ' + formatarHorasRelatorio(totais.prevista) + ' • Extras: ' + formatarHorasRelatorio(totais.excedenteHoras) +
+        ' • Pendentes: ' + formatarHorasRelatorio(totais.pendenteHoras) + ' • Valor extra: ' + formatarMoeda(totais.valorExtra);
+    exportacao += '</div><div style="display:flex;justify-content:space-between;margin-top:50px;color:#94a3b8;"><span>____________________________<br>Responsável / RH</span><span>____________________________<br>Colaborador (ciente)</span></div></div>';
+
+    container.innerHTML = tela + '<div class="gb-report-export-staging" aria-hidden="true">' + exportacao + '</div>';
+}
+
 function renderizarRelatorio(containerId = "container-relatorio") {
     const container = document.getElementById(containerId);
+    if (containerId === "container-relatorio-semanal") {
+        renderizarRelatorioSemanalTela(container, dadosRelatorioAtual);
+        return;
+    }
     const d = dadosRelatorioAtual;
     const nomeFiltro = d.filtroUid ? (usuariosMap[d.filtroUid] || "Colaborador") : "Todos os colaboradores";
     let html = `
