@@ -603,10 +603,14 @@ document.addEventListener("DOMContentLoaded", () => {
             const layoutColaborador = document.getElementById("layout-colaborador");
             const saudacaoColaborador = document.getElementById("saudacao-colaborador");
             if (ehAdmin) {
+                document.body.classList.remove("gb-colaborador-view");
                 if (layoutColaborador) layoutColaborador.style.display = "none";
-            } else if (saudacaoColaborador) {
-                const nomeColaborador = dadosBanco.nome || perfisMap[user.uid]?.nome || usuariosMap[user.uid] || "Colaborador";
-                saudacaoColaborador.textContent = "Olá, " + nomeColaborador;
+            } else {
+                document.body.classList.add("gb-colaborador-view");
+                if (saudacaoColaborador) {
+                    const nomeColaborador = dadosBanco.nome || perfisMap[user.uid]?.nome || usuariosMap[user.uid] || "Colaborador";
+                    saudacaoColaborador.textContent = "Olá, " + nomeColaborador;
+                }
             }
 
             if (ehAdmin) {
