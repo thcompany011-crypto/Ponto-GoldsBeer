@@ -631,6 +631,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 carregarSolicitacoesPendentes();
             }
             await carregarHistorico(usuarioLogadoUid);
+            if (!ehAdmin) await carregarRelatorioSemanalColaborador();
             carregarMinhasSolicitacoes(usuarioLogadoUid);
             atualizarVisibilidadeBotaoLembretes();
             if (Notification.permission === "granted") inicializarNotificacoesPush(usuarioLogadoUid, false);
@@ -709,6 +710,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const btnGerarRelatorio = document.getElementById("btnGerarRelatorio");
     if (btnGerarRelatorio) btnGerarRelatorio.addEventListener("click", () => gerarRelatorio());
+
+    const btnAtualizarRelatorioSemanal = document.getElementById("btnAtualizarRelatorioSemanal");
+    if (btnAtualizarRelatorioSemanal) btnAtualizarRelatorioSemanal.addEventListener("click", () => carregarRelatorioSemanalColaborador());
+
+    const btnBaixarRelatorioSemanalPDF = document.getElementById("btnBaixarRelatorioSemanalPDF");
+    if (btnBaixarRelatorioSemanalPDF) btnBaixarRelatorioSemanalPDF.addEventListener("click", () => exportarParaPDF());
+
+    const btnBaixarRelatorioSemanalImagem = document.getElementById("btnBaixarRelatorioSemanalImagem");
+    if (btnBaixarRelatorioSemanalImagem) btnBaixarRelatorioSemanalImagem.addEventListener("click", () => exportarParaImagem());
 
     const btnExportarPDF = document.getElementById("btnExportarPDF");
     if (btnExportarPDF) btnExportarPDF.addEventListener("click", () => exportarParaPDF());
@@ -1719,11 +1729,12 @@ window.abrirEdicao = function (id, tipo, dataIso) {
 // Relatório / Fechamento financeiro (dia a dia, hora extra a valor fixo por colaborador)
 // ==========================================================
 
-async function gerarRelatorio() {
-    const container = document.getElementById("container-relatorio");
+async function gerarRelatorio(opcoes = {}) {
+    const containerId = opcoes.containerId || "container-relatorio";
+    const container = document.getElementById(containerId);
     const inputInicio = document.getElementById("dataInicioRelatorio").value;
     const inputFim = document.getElementById("dataFimRelatorio").value;
-    const filtroUid = document.getElementById("filtroRelatorioColaborador")?.value || "";
+    const filtroUid = opcoes.uid || document.getElementById("filtroRelatorioColaborador")?.value || "";
     if (!inputInicio || !inputFim) return showToast("Selecione as datas.", "erro");
     const inicio = new Date(inputInicio + "T00:00:00");
     const fim = new Date(inputFim + "T23:59:59");
@@ -1732,9 +1743,15 @@ async function gerarRelatorio() {
 
     try {
         const limiteTolerancia = new Date(fim.getTime() + (14 * 60 * 60 * 1000));
-        const querySnapshot = await getDocs(collection(db, "batidas"));
+        // Para o relatório individual, consulta somente as batidas do próprio colaborador.
+        // Isso respeita as regras do Firestore e evita expor registros de terceiros.
+        const consultaBatidas = filtroUid
+            ? query(collection(db, "batidas"), where("uid", "==", filtroUid))
+            : collection(db, "batidas");
+        const querySnapshot = await getDocs(consultaBatidas);
         const batidasPorUsuario = {};
-        Object.keys(usuariosMap).forEach(uid => { if (!filtroUid || uid === filtroUid) batidasPorUsuario[uid] = []; });
+        if (filtroUid) batidasPorUsuario[filtroUid] = [];
+        else Object.keys(usuariosMap).forEach(uid => { batidasPorUsuario[uid] = []; });
 
         querySnapshot.forEach((docSnap) => {
             const data = docSnap.data();
@@ -1748,6 +1765,7 @@ async function gerarRelatorio() {
             inicioStr: inicio.toLocaleDateString("pt-BR"),
             fimStr: fim.toLocaleDateString("pt-BR"),
             filtroUid,
+            containerId,
             linhas: [],
             totais: { trabalhadas: 0, prevista: 0, excedenteHoras: 0, valorExtra: 0, pendenteHoras: 0, diasTrabalhados: 0 }
         };
@@ -1775,7 +1793,12 @@ async function gerarRelatorio() {
                     excedenteDia = trabalhadoHoras - cargaDia;
                     valorExtraDia = excedenteDia * valorHoraDia;
                 } else if (trabalhadoHoras < cargaDia) {
-                    pendenteDia = cargaDia - trabalhadoHoras;
+                    // Um turno ainda aberto não deve gerar horas pendentes antes da saída.
+                    const temTurnoAberto = processado.jornadas.some(j =>
+                        new Date(j.dataReferencia).toLocaleDateString("pt-BR") === chaveDia &&
+                        j.entrada && !j.saida
+                    );
+                    if (!temTurnoAberto) pendenteDia = cargaDia - trabalhadoHoras;
                 }
                 if (trabalhadoHoras > 0) diasTrabalhados++;
                 totalTrabalhadoHoras += trabalhadoHoras;
@@ -1807,18 +1830,69 @@ async function gerarRelatorio() {
 
         if (!dadosRelatorioAtual.linhas.length) {
             container.innerHTML = '<p style="color:var(--text-muted);">Nenhum colaborador encontrado para os filtros selecionados.</p>';
-            return;
+            return false;
         }
 
-        renderizarRelatorio();
+        renderizarRelatorio(containerId);
         document.getElementById("btnExportarPDF").style.display = "inline-flex";
         document.getElementById("btnExportarCSV").style.display = "inline-flex";
         const btnImagem = document.getElementById("btnExportarImagem");
         if (btnImagem) btnImagem.style.display = "inline-flex";
+        return true;
     } catch (erro) {
         console.error("Erro ao gerar relatório:", erro);
         container.innerHTML = '<p style="color:var(--danger-color);">Não foi possível gerar o relatório.</p>';
         showToast("Erro ao gerar relatório.", "erro");
+        return false;
+    }
+}
+
+function obterDataISOlocal(data) {
+    const ano = data.getFullYear();
+    const mes = String(data.getMonth() + 1).padStart(2, "0");
+    const dia = String(data.getDate()).padStart(2, "0");
+    return `${ano}-${mes}-${dia}`;
+}
+
+async function carregarRelatorioSemanalColaborador() {
+    const secao = document.getElementById("secao-relatorio-semanal");
+    const status = document.getElementById("status-relatorio-semanal");
+    const container = document.getElementById("container-relatorio-semanal");
+    if (!secao || !status || !container || !usuarioLogadoUid || ehAdmin) return;
+
+    secao.style.display = "block";
+    const agora = new Date();
+    const segundaAntesDaSemanaAtual = (agora.getDay() + 6) % 7;
+    const inicioSemanaAtual = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() - segundaAntesDaSemanaAtual);
+    const liberacaoSegunda = agora.getDay() === 1 && (agora.getHours() < 9);
+    if (liberacaoSegunda) {
+        status.textContent = "O novo relatório da semana anterior será liberado hoje às 9h.";
+        container.innerHTML = "";
+        document.getElementById("btnBaixarRelatorioSemanalPDF").style.display = "none";
+        document.getElementById("btnBaixarRelatorioSemanalImagem").style.display = "none";
+        return;
+    }
+
+    const inicio = new Date(inicioSemanaAtual);
+    inicio.setDate(inicio.getDate() - 7);
+    const fim = new Date(inicioSemanaAtual);
+    fim.setDate(fim.getDate() - 1);
+
+    const inicioISO = obterDataISOlocal(inicio);
+    const fimISO = obterDataISOlocal(fim);
+    status.textContent = `Período: ${inicio.toLocaleDateString("pt-BR")} a ${fim.toLocaleDateString("pt-BR")} • disponível desde segunda-feira às 9h.`;
+
+    const btnPDF = document.getElementById("btnBaixarRelatorioSemanalPDF");
+    const btnImagem = document.getElementById("btnBaixarRelatorioSemanalImagem");
+    btnPDF.style.display = "none";
+    btnImagem.style.display = "none";
+    document.getElementById("dataInicioRelatorio").value = inicioISO;
+    document.getElementById("dataFimRelatorio").value = fimISO;
+
+    const gerado = await gerarRelatorio({ uid: usuarioLogadoUid, containerId: "container-relatorio-semanal" });
+    if (gerado) {
+        btnPDF.style.display = "inline-flex";
+        btnImagem.style.display = "inline-flex";
     }
 }
 
@@ -1831,8 +1905,8 @@ function formatarHorasRelatorio(horas) {
     return h === 0 ? `${sinal}${m}m` : `${sinal}${h}h${m ? ` ${m}m` : ""}`;
 }
 
-function renderizarRelatorio() {
-    const container = document.getElementById("container-relatorio");
+function renderizarRelatorio(containerId = "container-relatorio") {
+    const container = document.getElementById(containerId);
     const d = dadosRelatorioAtual;
     const nomeFiltro = d.filtroUid ? (usuariosMap[d.filtroUid] || "Colaborador") : "Todos os colaboradores";
     let html = `
@@ -1914,7 +1988,7 @@ function exportarParaPDF() {
 
 async function exportarParaImagem() {
     if (!dadosRelatorioAtual) return showToast("Gere o relatório primeiro.", "erro");
-    const alvo=document.getElementById("relatorio-exportavel");
+    const alvo=document.getElementById(dadosRelatorioAtual.containerId || "container-relatorio").querySelector("#relatorio-exportavel");
     if (!alvo || typeof html2canvas==="undefined") return showToast("Não foi possível preparar a imagem.", "erro");
     try {
         const canvas=await html2canvas(alvo,{scale:2,useCORS:true,backgroundColor:"#071018"});
