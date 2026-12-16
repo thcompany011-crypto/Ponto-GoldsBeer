@@ -159,226 +159,132 @@
             <!-- =============================================
                  MARCA
             ============================================== -->
-
             <div class="dashboard-brand">
-
-                <img
-                    src="logo.png"
-                    alt="Gold's Beer"
-                    class="dashboard-logo"
-                >
-
-                <div class="dashboard-brand-subtitle">
-                    CONTROLE DE PONTO
+                <img src="logo.png" alt="Gold's Beer" class="dashboard-logo">
+                <div class="dashboard-brand-copy">
+                    <div class="dashboard-brand-subtitle">CONTROLE DE PONTO</div>
+                    <div class="dashboard-brand-company">TH COMPANY DESDE 2026</div>
                 </div>
-
-                <div class="dashboard-brand-company">
-                    TH COMPANY DESDE 2026
-                </div>
-
             </div>
 
+            <!-- Layout de colaborador: coluna de ponto + cartões recolhidos -->
+            <div class="gb-colaborador-layout" id="layout-colaborador">
+                <section class="gb-colaborador-primary" aria-label="Registro de ponto">
+                    <p class="gb-greeting" id="saudacao-colaborador">Olá, colaborador</p>
 
-            <!-- =============================================
-                 RELÓGIO
-            ============================================== -->
+                    <div class="clock-circle">
+                        <div class="clock-time" id="relogio">00:00</div>
+                    </div>
 
-            <div class="clock-circle">
+                    <div id="avisoProximoCompromisso" class="dashboard-aviso-compromisso" style="display:none;"></div>
 
-                <div
-                    class="clock-time"
-                    id="relogio"
-                >
-                    00:00
-                </div>
+                    <div class="acoes-ponto">
+                        <button id="btnEntrada" class="btn-ponto btn-entrada">
+                            <i class="fa-solid fa-face-smile"></i>
+                            REGISTRAR ENTRADA
+                        </button>
+                        <button id="btnSaida" class="btn-ponto btn-saida">
+                            <i class="fa-solid fa-right-from-bracket"></i>
+                            REGISTRAR SAÍDA
+                        </button>
+                    </div>
+                </section>
 
+                <section class="gb-colaborador-sections" aria-label="Opções do colaborador">
+                    <details class="gb-accordion" id="accordion-opcoes-ponto">
+                        <summary>
+                            <span class="gb-accordion-copy">
+                                <strong>Opções do ponto</strong>
+                                <small>Notificações, agenda, espelho e ajuste</small>
+                            </span>
+                            <i class="fa-solid fa-chevron-down gb-accordion-chevron" aria-hidden="true"></i>
+                        </summary>
+                        <div class="gb-accordion-content">
+                            <div class="gb-option-grid">
+                                <button class="btn-espelho" id="btnAtivarLembretes" style="margin-bottom:15px; display:none;">
+                                    <i class="fa-solid fa-bell"></i>
+                                    Ativar notificações da jornada
+                                </button>
+                                <button class="btn-espelho btn-agenda" id="btnExportarAgenda" style="margin-bottom:15px;">
+                                    <i class="fa-solid fa-calendar-plus"></i>
+                                    Adicionar horários à minha agenda
+                                </button>
+                                <button class="btn-espelho" id="btnToggleHistorico" style="margin-bottom:15px;">
+                                    <i class="fa-solid fa-desktop"></i>
+                                    Espelho de ponto
+                                </button>
+                                <button class="btn-espelho btn-ajuste" id="btnAbrirSolicitacao">
+                                    <i class="fa-solid fa-pen-to-square"></i>
+                                    Solicitar ajuste de ponto
+                                </button>
+                            </div>
+                            <div class="gb-install-tools">
+                                <button class="btn-espelho btn-instalar" id="btnInstalarApp" style="display:none;">
+                                    <i class="fa-solid fa-download"></i>
+                                    Instalar App
+                                </button>
+                                <div id="avisoInstalarIOS" class="dashboard-aviso-ios" style="display:none;">
+                                    <i class="fa-solid fa-circle-info"></i>
+                                    <strong>📱 Instale o Gold's Beer no iPhone</strong>
+                                    <br><br>
+                                    <span class="ios-instalar-passo"><b>1.</b> Abra o Gold's Beer pelo <strong>Safari</strong>.</span>
+                                    <span class="ios-instalar-passo"><b>2.</b> Toque em <strong>Compartilhar</strong> ⬆️.</span>
+                                    <span class="ios-instalar-passo"><b>3.</b> Escolha <strong>"Adicionar à Tela de Início"</strong> ➕.</span>
+                                    <span class="ios-instalar-passo"><b>4.</b> Toque em <strong>"Adicionar"</strong> e abra o Gold's Beer pelo novo ícone.</span>
+                                    <br>
+                                    <small>Depois de instalado, os avisos de jornada poderão ser ativados normalmente.</small>
+                                </div>
+                            </div>
+                        </div>
+                    </details>
+
+                    <details class="gb-accordion" id="secao-relatorio-semanal" style="display:none;">
+                        <summary>
+                            <span class="gb-accordion-copy">
+                                <strong>Meu Relatório Semanal de Horas</strong>
+                                <small id="status-relatorio-semanal">Verificando disponibilidade do relatório...</small>
+                            </span>
+                            <i class="fa-solid fa-chevron-down gb-accordion-chevron" aria-hidden="true"></i>
+                        </summary>
+                        <div class="gb-accordion-content gb-report-content">
+                            <div class="gb-report-actions">
+                                <button id="btnBaixarRelatorioSemanalPDF" class="btn-primary" style="display:none;background:#dc2626;color:#fff;">
+                                    <i class="fa-solid fa-file-pdf"></i>
+                                    Baixar PDF
+                                </button>
+                                <button id="btnBaixarRelatorioSemanalImagem" class="btn-primary" style="display:none;background:#059669;color:#fff;">
+                                    <i class="fa-solid fa-image"></i>
+                                    Baixar Imagem
+                                </button>
+                                <button id="btnAtualizarRelatorioSemanal" class="btn-primary">
+                                    <i class="fa-solid fa-rotate"></i>
+                                    Atualizar
+                                </button>
+                            </div>
+                            <div id="container-relatorio-semanal" class="container-relatorio"></div>
+                        </div>
+                    </details>
+
+                    <details class="gb-accordion" id="accordion-minhas-solicitacoes">
+                        <summary>
+                            <span class="gb-accordion-copy">
+                                <strong>Minhas Solicitações</strong>
+                                <small id="contador-minhas-solicitacoes">Carregando solicitações...</small>
+                            </span>
+                            <i class="fa-solid fa-chevron-down gb-accordion-chevron" aria-hidden="true"></i>
+                        </summary>
+                        <div class="gb-accordion-content">
+                            <div class="card gb-requests-card" id="minhas-solicitacoes">
+                                <h3 class="gb-sr-only">
+                                    <i class="fa-solid fa-clipboard-list" style="color:#f59e0b;"></i>
+                                    Minhas Solicitações
+                                </h3>
+                                <ul id="lista-minhas-solicitacoes" style="display:flex;flex-direction:column;gap:10px;"></ul>
+                            </div>
+                        </div>
+                    </details>
+                </section>
             </div>
-
-
-            <!-- =============================================
-                 PRÓXIMO COMPROMISSO
-            ============================================== -->
-
-            <div
-                id="avisoProximoCompromisso"
-                class="dashboard-aviso-compromisso"
-                style="display:none;"
-            ></div>
-
-
-            <!-- =============================================
-                 ATIVAR LEMBRETES
-            ============================================== -->
-
-            <button
-                class="btn-espelho"
-                id="btnAtivarLembretes"
-                style="margin-bottom:15px; display:none;"
-            >
-
-                <i class="fa-solid fa-bell"></i>
-
-                Ativar notificações da jornada
-
-            </button>
-
-
-            <!-- =============================================
-                 AGENDA
-            ============================================== -->
-
-            <button
-                class="btn-espelho btn-agenda"
-                id="btnExportarAgenda"
-                style="margin-bottom:15px;"
-            >
-
-                <i class="fa-solid fa-calendar-plus"></i>
-
-                Adicionar horários à minha agenda
-
-            </button>
-
-
-            <!-- =============================================
-                 ESPELHO
-            ============================================== -->
-
-            <button
-                class="btn-espelho"
-                id="btnToggleHistorico"
-                style="margin-bottom:15px;"
-            >
-
-                <i class="fa-solid fa-desktop"></i>
-
-                Espelho de ponto
-
-            </button>
-
-
-            <!-- =============================================
-                 SOLICITAÇÃO
-            ============================================== -->
-
-            <button
-                class="btn-espelho btn-ajuste"
-                id="btnAbrirSolicitacao"
-            >
-
-                <i class="fa-solid fa-pen-to-square"></i>
-
-                Solicitar ajuste de ponto
-
-            </button>
-
-
-            <!-- =============================================
-                 INSTALAÇÃO APP
-            ============================================== -->
-
-            <button
-                class="btn-espelho btn-instalar"
-                id="btnInstalarApp"
-                style="display:none;"
-            >
-
-                <i class="fa-solid fa-download"></i>
-
-                Instalar App
-
-            </button>
-
-
-            <!-- =============================================
-                 AVISO IOS
-            ============================================== -->
-
-            <div
-                id="avisoInstalarIOS"
-                class="dashboard-aviso-ios"
-                style="display:none;"
-            >
-
-                <i class="fa-solid fa-circle-info"></i>
-
-                <strong>📱 Instale o Gold's Beer no iPhone</strong>
-                <br><br>
-                <span class="ios-instalar-passo"><b>1.</b> Abra o Gold's Beer pelo <strong>Safari</strong>.</span>
-                <span class="ios-instalar-passo"><b>2.</b> Toque em <strong>Compartilhar</strong> ⬆️.</span>
-                <span class="ios-instalar-passo"><b>3.</b> Escolha <strong>"Adicionar à Tela de Início"</strong> ➕.</span>
-                <span class="ios-instalar-passo"><b>4.</b> Toque em <strong>"Adicionar"</strong> e abra o Gold's Beer pelo novo ícone.</span>
-                <br>
-                <small>Depois de instalado, os avisos de jornada poderão ser ativados normalmente.</small>
-
-            </div>
-
-
-            <!-- =============================================
-                 AÇÕES DE PONTO
-            ============================================== -->
-
-            <div class="acoes-ponto">
-
-
-                <button
-                    id="btnEntrada"
-                    class="btn-ponto btn-entrada"
-                >
-
-                    <i class="fa-solid fa-face-smile"></i>
-
-                    REGISTRAR ENTRADA
-
-                </button>
-
-
-                <button
-                    id="btnSaida"
-                    class="btn-ponto btn-saida"
-                >
-
-                    <i class="fa-solid fa-right-from-bracket"></i>
-
-                    REGISTRAR SAÍDA
-
-                </button>
-
-
-            </div>
-
-
-        </div>
-
-
-        <!-- =================================================
-             RELATÓRIO SEMANAL DO COLABORADOR
-        ================================================== -->
-        <div class="card" id="secao-relatorio-semanal" style="display:none;">
-            <h3>
-                <i class="fa-solid fa-file-lines" style="color:var(--gold-orange);"></i>
-                Meu Relatório Semanal de Horas
-            </h3>
-            <p id="status-relatorio-semanal" style="color:var(--text-muted);margin:0 0 15px;">
-                Verificando disponibilidade do relatório...
-            </p>
-            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:15px;">
-                <button id="btnBaixarRelatorioSemanalPDF" class="btn-primary" style="display:none;background:#dc2626;color:#fff;">
-                    <i class="fa-solid fa-file-pdf"></i>
-                    Baixar PDF
-                </button>
-                <button id="btnBaixarRelatorioSemanalImagem" class="btn-primary" style="display:none;background:#059669;color:#fff;">
-                    <i class="fa-solid fa-image"></i>
-                    Baixar Imagem
-                </button>
-                <button id="btnAtualizarRelatorioSemanal" class="btn-primary">
-                    <i class="fa-solid fa-rotate"></i>
-                    Atualizar
-                </button>
-            </div>
-            <div id="container-relatorio-semanal" class="container-relatorio"></div>
-        </div>
-
 
         <!-- =================================================
              HISTÓRICO
