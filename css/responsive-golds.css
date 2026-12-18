@@ -1438,3 +1438,23 @@ body.pagina-dashboard.gb-colaborador-view #painel-colaborador .gb-option-grid .b
         min-height: 58px;
     }
 }
+
+
+/* ==========================================================
+   AJUSTE DE LARGURA — PAINEL DO COLABORADOR NO DESKTOP
+   Remove o limite antigo de 460px sem alterar o layout mobile.
+   ========================================================== */
+@media (min-width: 901px) {
+    body.pagina-dashboard.gb-colaborador-view #painel-colaborador.app-multi-card {
+        width: 100%;
+        max-width: none;
+        box-sizing: border-box;
+        margin: 0 auto 40px;
+        padding: 32px clamp(22px, 2.4vw, 38px) 36px;
+    }
+
+    body.pagina-dashboard.gb-colaborador-view .gb-colaborador-layout {
+        grid-template-columns: minmax(310px, .78fr) minmax(0, 1.42fr);
+        gap: 24px;
+    }
+}
