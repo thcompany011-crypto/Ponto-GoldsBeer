@@ -1458,3 +1458,23 @@ body.pagina-dashboard.gb-colaborador-view #painel-colaborador .gb-option-grid .b
         gap: 24px;
     }
 }
+
+
+/* ==========================================================
+   LARGURA RESPONSIVA DO PAINEL PRINCIPAL (ADMIN E COLABORADOR)
+   O painel antigo limitava também o Admin a 460px.
+   Aplica-se a telas maiores que celular, inclusive janelas
+   de notebook/tablet com largura entre 601px e 900px.
+   ========================================================== */
+@media (min-width: 601px) {
+    body.pagina-dashboard .container {
+        width: auto;
+        max-width: 1420px;
+    }
+
+    body.pagina-dashboard #painel-colaborador.app-multi-card {
+        width: 100%;
+        max-width: none;
+        box-sizing: border-box;
+    }
+}
