@@ -2040,7 +2040,7 @@ function renderizarRelatorioSemanalTela(container, d) {
             cardsDias += seloSemEntrada;
             cardsDias += '</div>';
             cardsDias += '<div class="gb-day-values"><strong class="gb-day-balance ' + classeSaldo + '">' + saldo + '</strong>';
-            cardsDias += '<strong class="gb-day-value">' + formatarMoeda(item.valorExtraDia) + '</strong></div></article>';
+            cardsDias += '<strong class="gb-day-value">Valor bruto: ' + formatarMoeda(item.valorExtraDia) + '</strong></div></article>';
 
             linhasTabela += '<tr><td>' + diaData + (semEntrada ? '<br><span class="gb-no-entry">Sem entrada</span>' : '') + '</td>';
             linhasTabela += '<td>' + paresEntrada + '</td><td>' + paresSaida + '</td>';
@@ -2054,7 +2054,7 @@ function renderizarRelatorioSemanalTela(container, d) {
         tela += '<div class="gb-report-table-wrap"><table class="gb-report-table"><thead><tr>';
         tela += '<th>Data</th><th>Entrada</th><th>Saída</th><th>Trabalhado</th><th>Carga</th><th>Saldo</th><th>Valor bruto do dia</th>';
         tela += '</tr></thead><tbody>' + linhasTabela + '</tbody></table></div>';
-        tela += '<div class="gb-report-calculated">Valor bruto dos dias (antes da compensação): <strong>' + formatarMoeda(l.valorExtra) + '</strong></div>';
+        tela += '<div class="gb-report-calculated">Valor bruto dos dias (antes da compensação): <strong>' + formatarMoeda(l.valorExtraBruto) + '</strong></div>';
     }
 
     tela += '<div class="gb-report-total"><strong>TOTAL DO RELATÓRIO</strong><br>';
@@ -2067,8 +2067,7 @@ function renderizarRelatorioSemanalTela(container, d) {
         ' • Pendentes após compensação: ' + formatarHorasRelatorio(totais.pendenteResidual) +
         ' • Extras normais líquidas: ' + formatarHorasRelatorio(totais.extrasNormaisLiquidas) +
         ' • Abatimento: ' + formatarMoeda(totais.valorCompensado) +
-        ' • Abatimento: ' + formatarMoeda(totais.valorCompensado) +
-        ' • Abatimento: ' + formatarMoeda(totais.valorCompensado) + ' • Valor dos feriados: ' + formatarMoeda(totais.valorFeriados) +
+        ' • Valor dos feriados: ' + formatarMoeda(totais.valorFeriados) +
         ' • VALOR FINAL: ' + formatarMoeda(totais.valorExtra) + '</div></div>';
 
     // Cópia visual original, mantida fora da área de leitura para a exportação em imagem.
@@ -2192,7 +2191,7 @@ function exportarParaPDF() {
             index===0?formatarMoeda(item.valorExtraDia):""
         ]));
     }));
-    docPdf.autoTable({startY:35,head:[["Data","Entrada","Saída","Trabalhado","Carga","Saldo","Valor extra"]],body:corpo,theme:"striped",headStyles:{fillColor:[180,115,0]},styles:{fontSize:8,cellPadding:3}});
+    docPdf.autoTable({startY:35,head:[["Data","Entrada","Saída","Trabalhado","Carga","Saldo","Valor bruto do dia"]],body:corpo,theme:"striped",headStyles:{fillColor:[180,115,0]},styles:{fontSize:8,cellPadding:3}});
     let y=docPdf.lastAutoTable.finalY+10;
     docPdf.setFontSize(10);
     docPdf.text(`Dias trabalhados: ${d.totais.diasTrabalhados}   Trabalhadas: ${formatarHorasRelatorio(d.totais.trabalhadas)}   Previstas: ${formatarHorasRelatorio(d.totais.prevista)}   Extras: ${formatarHorasRelatorio(d.totais.excedenteHoras)}   Pendentes: ${formatarHorasRelatorio(d.totais.pendenteHoras)}`,14,y);
