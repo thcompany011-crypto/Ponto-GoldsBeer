@@ -597,7 +597,6 @@ document.addEventListener("DOMContentLoaded", () => {
             ehAdmin = dadosBanco.cargo === "admin" || dadosBanco.role === "admin";
             const ehEmailAdminMaster = user.email === "thcompany011@gmail.com" || user.email === "admin@teste.com";
             if (ehEmailAdminMaster) ehAdmin = true;
-
             await Promise.all([mapearUsuarios(), carregarFeriados()]);
 
             const layoutColaborador = document.getElementById("layout-colaborador");
@@ -1197,8 +1196,7 @@ function atualizarCamposModalSolicitacao() {
     const campoBatida = document.getElementById("campoSelecionarBatida");
     const camposNovoOuEditado = document.getElementById("camposNovoOuEditado");
 
-    // "criar" = ponto esquecido (não existe batida pra escolher, precisa de tipo+data novos)
-    // "editar" = escolhe uma batida existente E informa o novo tipo/data
+    // "criar" = ponto esquecido (não existe batida pra escolher, precisa de tipo+data novos)    // "editar" = escolhe uma batida existente E informa o novo tipo/data
     // "excluir" = só escolhe a batida; não precisa de tipo/data
     campoBatida.style.display = (acao === "editar" || acao === "excluir") ? "block" : "none";
     camposNovoOuEditado.style.display = (acao === "criar" || acao === "editar") ? "block" : "none";
@@ -1798,7 +1796,6 @@ async function gerarRelatorio(opcoes = {}) {
     const fim = new Date(inputFim + "T23:59:59");
     if (inicio > fim) return showToast("A data de início precisa ser antes da data de fim.", "erro");
     container.innerHTML = '<div class="lista-carregando"><div class="spinner"></div> Calculando relatório...</div>';
-
     try {
         const limiteTolerancia = new Date(fim.getTime() + (14 * 60 * 60 * 1000));
         // Para o relatório individual, consulta somente as batidas do próprio colaborador.
@@ -1825,7 +1822,7 @@ async function gerarRelatorio(opcoes = {}) {
             filtroUid,
             containerId,
             linhas: [],
-            totais: { trabalhadas: 0, prevista: 0, excedenteHoras: 0, valorExtra: 0, pendenteHoras: 0, diasTrabalhados: 0 }
+            totais: { trabalhadas: 0, prevista: 0, excedenteHoras: 0, valorExtra: 0, valorExtraBruto: 0, valorCompensado: 0, valorFeriados: 0, extrasNormaisLiquidas: 0, horasCompensadas: 0, pendenteResidual: 0, pendenteHoras: 0, diasTrabalhados: 0 }
         };
 
         for (const uid in batidasPorUsuario) {
@@ -1833,7 +1830,7 @@ async function gerarRelatorio(opcoes = {}) {
             const valorHoraConfigurado = getValorHoraExtra(uid);
             const processado = processarBatidas(batidasPorUsuario[uid]);
             const tempoTotalDiaMs = processado.tempoTotalDiaMs;
-            let totalTrabalhadoHoras = 0, totalPrevistoHoras = 0, totalExcedenteHoras = 0, totalPendenteHoras = 0, totalValorExtra = 0, diasTrabalhados = 0;
+            let totalTrabalhadoHoras = 0, totalPrevistoHoras = 0, totalExcedenteHoras = 0, totalPendenteHoras = 0, totalValorExtra = 0, totalExtrasNormais = 0, totalValorFeriados = 0, diasTrabalhados = 0;
             const detalheDiario = [];
             const cursor = new Date(inicio.getFullYear(), inicio.getMonth(), inicio.getDate());
             const fimLoop = new Date(fim.getFullYear(), fim.getMonth(), fim.getDate());
@@ -1864,6 +1861,8 @@ async function gerarRelatorio(opcoes = {}) {
                 totalExcedenteHoras += excedenteDia;
                 totalPendenteHoras += pendenteDia;
                 totalValorExtra += valorExtraDia;
+                if (feriado) totalValorFeriados += valorExtraDia;
+                else totalExtrasNormais += excedenteDia;
 
                 if (trabalhadoHoras > 0 || cargaDia > 0) {
                     const jornadasDoDia = processado.jornadas.filter(j => new Date(j.dataReferencia).toLocaleDateString("pt-BR") === chaveDia);
@@ -1876,13 +1875,26 @@ async function gerarRelatorio(opcoes = {}) {
                 cursor.setDate(cursor.getDate() + 1);
             }
 
+            // Abate pendências somente das horas extras de dias normais; feriados ficam protegidos.
+            const horasCompensadas = Math.min(totalExtrasNormais, totalPendenteHoras);
+            const pendenteResidual = Math.max(0, totalPendenteHoras - horasCompensadas);
+            const extrasNormaisLiquidas = Math.max(0, totalExtrasNormais - totalPendenteHoras);
+            const valorExtraBruto = totalValorExtra;
+            const valorCompensado = horasCompensadas * valorHoraConfigurado;
+            const valorExtraFinal = Math.max(0, valorExtraBruto - totalValorFeriados - valorCompensado) + totalValorFeriados;
             const nome = usuariosMap[uid] || "Colaborador";
-            dadosRelatorioAtual.linhas.push({uid,nome,trabalhadas:totalTrabalhadoHoras,prevista:totalPrevistoHoras,excedente:totalExcedenteHoras,pendente:totalPendenteHoras,valorExtra:totalValorExtra,diasTrabalhados,detalheDiario});
+            dadosRelatorioAtual.linhas.push({uid,nome,trabalhadas:totalTrabalhadoHoras,prevista:totalPrevistoHoras,excedente:totalExcedenteHoras,pendente:totalPendenteHoras,extrasNormais:totalExtrasNormais,horasCompensadas,pendenteResidual,extrasNormaisLiquidas,valorCompensado,valorFeriados:totalValorFeriados,valorExtraBruto,valorExtra:valorExtraFinal,diasTrabalhados,detalheDiario});
+            dadosRelatorioAtual.totais.horasCompensadas += horasCompensadas;
+            dadosRelatorioAtual.totais.pendenteResidual += pendenteResidual;
+            dadosRelatorioAtual.totais.extrasNormaisLiquidas += extrasNormaisLiquidas;
+            dadosRelatorioAtual.totais.valorFeriados += totalValorFeriados;
+            dadosRelatorioAtual.totais.valorCompensado += valorCompensado;
+            dadosRelatorioAtual.totais.valorExtraBruto += valorExtraBruto;
             dadosRelatorioAtual.totais.trabalhadas += totalTrabalhadoHoras;
             dadosRelatorioAtual.totais.prevista += totalPrevistoHoras;
             dadosRelatorioAtual.totais.excedenteHoras += totalExcedenteHoras;
             dadosRelatorioAtual.totais.pendenteHoras += totalPendenteHoras;
-            dadosRelatorioAtual.totais.valorExtra += totalValorExtra;
+            dadosRelatorioAtual.totais.valorExtra += valorExtraFinal;
             dadosRelatorioAtual.totais.diasTrabalhados += diasTrabalhados;
         }
 
@@ -1993,7 +2005,10 @@ function renderizarRelatorioSemanalTela(container, d) {
     tela += '<div class="gb-metric"><span>Previstas</span><strong>' + formatarHorasRelatorio(totais.prevista) + '</strong></div>';
     tela += '<div class="gb-metric gb-metric-extra"><span>Extras</span><strong>' + formatarHorasRelatorio(totais.excedenteHoras) + '</strong></div>';
     tela += '<div class="gb-metric gb-metric-pending"><span>Pendentes</span><strong>' + formatarHorasRelatorio(totais.pendenteHoras) + '</strong></div>';
-    tela += '<div class="gb-metric gb-metric-value"><span>Valor extra</span><strong>' + formatarMoeda(totais.valorExtra) + '</strong></div>';
+    tela += '<div class="gb-metric"><span>Compensadas</span><strong>' + formatarHorasRelatorio(totais.horasCompensadas) + '</strong></div>';
+    tela += '<div class="gb-metric"><span>Abatimento (R$)</span><strong>' + formatarMoeda(totais.valorCompensado) + '</strong></div>';
+    tela += '<div class="gb-metric"><span>Extras normais líquidas</span><strong>' + formatarHorasRelatorio(totais.extrasNormaisLiquidas) + '</strong></div>';
+    tela += '<div class="gb-metric gb-metric-value"><span>Valor final</span><strong>' + formatarMoeda(totais.valorExtra) + '</strong></div>';
     tela += '</div>';
 
     for (const l of d.linhas) {
@@ -2025,7 +2040,7 @@ function renderizarRelatorioSemanalTela(container, d) {
             cardsDias += seloSemEntrada;
             cardsDias += '</div>';
             cardsDias += '<div class="gb-day-values"><strong class="gb-day-balance ' + classeSaldo + '">' + saldo + '</strong>';
-            cardsDias += '<strong class="gb-day-value">' + formatarMoeda(item.valorExtraDia) + '</strong></div></article>';
+            cardsDias += '<strong class="gb-day-value">Valor bruto: ' + formatarMoeda(item.valorExtraDia) + '</strong></div></article>';
 
             linhasTabela += '<tr><td>' + diaData + (semEntrada ? '<br><span class="gb-no-entry">Sem entrada</span>' : '') + '</td>';
             linhasTabela += '<td>' + paresEntrada + '</td><td>' + paresSaida + '</td>';
@@ -2037,9 +2052,9 @@ function renderizarRelatorioSemanalTela(container, d) {
 
         tela += '<div class="gb-report-days-mobile">' + cardsDias + '</div>';
         tela += '<div class="gb-report-table-wrap"><table class="gb-report-table"><thead><tr>';
-        tela += '<th>Data</th><th>Entrada</th><th>Saída</th><th>Trabalhado</th><th>Carga</th><th>Saldo</th><th>Valor extra</th>';
+        tela += '<th>Data</th><th>Entrada</th><th>Saída</th><th>Trabalhado</th><th>Carga</th><th>Saldo</th><th>Valor bruto do dia</th>';
         tela += '</tr></thead><tbody>' + linhasTabela + '</tbody></table></div>';
-        tela += '<div class="gb-report-calculated">Valor calculado (inclui feriados): <strong>' + formatarMoeda(l.valorExtra) + '</strong></div>';
+        tela += '<div class="gb-report-calculated">Valor bruto dos dias (antes da compensação): <strong>' + formatarMoeda(l.valorExtraBruto) + '</strong></div>';
     }
 
     tela += '<div class="gb-report-total"><strong>TOTAL DO RELATÓRIO</strong><br>';
@@ -2048,7 +2063,12 @@ function renderizarRelatorioSemanalTela(container, d) {
         ' • Previstas: ' + formatarHorasRelatorio(totais.prevista) +
         ' • Extras: ' + formatarHorasRelatorio(totais.excedenteHoras) +
         ' • Pendentes: ' + formatarHorasRelatorio(totais.pendenteHoras) +
-        ' • Valor extra: ' + formatarMoeda(totais.valorExtra) + '</div></div>';
+        ' • Compensadas: ' + formatarHorasRelatorio(totais.horasCompensadas) +
+        ' • Pendentes após compensação: ' + formatarHorasRelatorio(totais.pendenteResidual) +
+        ' • Extras normais líquidas: ' + formatarHorasRelatorio(totais.extrasNormaisLiquidas) +
+        ' • Abatimento: ' + formatarMoeda(totais.valorCompensado) +
+        ' • Valor dos feriados: ' + formatarMoeda(totais.valorFeriados) +
+        ' • VALOR FINAL: ' + formatarMoeda(totais.valorExtra) + '</div></div>';
 
     // Cópia visual original, mantida fora da área de leitura para a exportação em imagem.
     // O PDF continua sendo produzido pela função exportarParaPDF existente.
@@ -2063,9 +2083,11 @@ function renderizarRelatorioSemanalTela(container, d) {
         exportacao += '<div style="background:#111c26;padding:10px;border-radius:10px;">Trabalhadas<br><strong>' + formatarHorasRelatorio(l.trabalhadas) + '</strong></div>';
         exportacao += '<div style="background:#111c26;padding:10px;border-radius:10px;">Previstas<br><strong>' + formatarHorasRelatorio(l.prevista) + '</strong></div>';
         exportacao += '<div style="background:#111c26;padding:10px;border-radius:10px;">Extras<br><strong>' + formatarHorasRelatorio(l.excedente) + '</strong></div>';
-        exportacao += '<div style="background:#111c26;padding:10px;border-radius:10px;">Pendentes<br><strong>' + formatarHorasRelatorio(l.pendente) + '</strong></div></div>';
+        exportacao += '<div style="background:#111c26;padding:10px;border-radius:10px;">Pendentes<br><strong>' + formatarHorasRelatorio(l.pendente) + '</strong></div>';
+        exportacao += '<div style="background:#111c26;padding:10px;border-radius:10px;">Compensadas<br><strong>' + formatarHorasRelatorio(l.horasCompensadas) + '</strong></div>';
+        exportacao += '<div style="background:#111c26;padding:10px;border-radius:10px;">Abatimento<br><strong>' + formatarMoeda(l.valorCompensado) + '</strong></div></div>';
         exportacao += '<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:13px;"><thead><tr>';
-        exportacao += '<th style="text-align:left;padding:9px;border-bottom:1px solid #334155;">Data</th><th>Entrada</th><th>Saída</th><th>Trabalhado</th><th>Carga</th><th>Saldo</th><th>Valor extra</th></tr></thead><tbody>';
+        exportacao += '<th style="text-align:left;padding:9px;border-bottom:1px solid #334155;">Data</th><th>Entrada</th><th>Saída</th><th>Trabalhado</th><th>Carga</th><th>Saldo</th><th>Valor bruto do dia</th></tr></thead><tbody>';
         l.detalheDiario.forEach((item) => {
             const saldo = item.excedenteDia > 0 ? "+" + formatarHorasRelatorio(item.excedenteDia) : (item.pendenteDia > 0 ? "-" + formatarHorasRelatorio(item.pendenteDia) : "0m");
             const pares = item.pares.length ? item.pares : [{ entrada: "--:--", saida: "--:--" }];
@@ -2079,12 +2101,16 @@ function renderizarRelatorioSemanalTela(container, d) {
                 exportacao += '<td style="text-align:center;padding:8px;border-bottom:1px solid #1e293b;">' + (index === 0 ? formatarMoeda(item.valorExtraDia) : "") + '</td></tr>';
             });
         });
-        exportacao += '</tbody></table></div><div style="text-align:right;margin-top:10px;color:#cbd5e1;">Valor calculado (inclui feriados): <strong>' + formatarMoeda(l.valorExtra) + '</strong></div></div>';
+        exportacao += '</tbody></table></div><div style="text-align:right;margin-top:10px;color:#cbd5e1;">Abatimento: <strong>' + formatarMoeda(l.valorCompensado) + '</strong> • Feriados preservados: <strong>' + formatarMoeda(l.valorFeriados) + '</strong> • Valor final: <strong>' + formatarMoeda(l.valorExtra) + '</strong></div></div>';
     }
     exportacao += '<div style="border-top:1px solid #334155;padding-top:15px;margin-top:10px;"><strong style="color:#ffb000;">TOTAL DO RELATÓRIO</strong><br>';
     exportacao += 'Dias trabalhados: ' + totais.diasTrabalhados + ' • Trabalhadas: ' + formatarHorasRelatorio(totais.trabalhadas) +
         ' • Previstas: ' + formatarHorasRelatorio(totais.prevista) + ' • Extras: ' + formatarHorasRelatorio(totais.excedenteHoras) +
-        ' • Pendentes: ' + formatarHorasRelatorio(totais.pendenteHoras) + ' • Valor extra: ' + formatarMoeda(totais.valorExtra);
+        ' • Pendentes: ' + formatarHorasRelatorio(totais.pendenteHoras) +
+        ' • Compensadas: ' + formatarHorasRelatorio(totais.horasCompensadas) +
+        ' • Extras normais líquidas: ' + formatarHorasRelatorio(totais.extrasNormaisLiquidas) +
+        ' • Valor dos feriados: ' + formatarMoeda(totais.valorFeriados) +
+        ' • VALOR FINAL: ' + formatarMoeda(totais.valorExtra);
     exportacao += '</div><div style="display:flex;justify-content:space-between;margin-top:50px;color:#94a3b8;"><span>____________________________<br>Responsável / RH</span><span>____________________________<br>Colaborador (ciente)</span></div></div>';
 
     container.innerHTML = tela + '<div class="gb-report-export-staging" aria-hidden="true">' + exportacao + '</div>';
@@ -2114,9 +2140,11 @@ function renderizarRelatorio(containerId = "container-relatorio") {
                 <div style="background:#111c26;padding:10px;border-radius:10px;">Previstas<br><strong>${formatarHorasRelatorio(l.prevista)}</strong></div>
                 <div style="background:#111c26;padding:10px;border-radius:10px;">Extras<br><strong>${formatarHorasRelatorio(l.excedente)}</strong></div>
                 <div style="background:#111c26;padding:10px;border-radius:10px;">Pendentes<br><strong>${formatarHorasRelatorio(l.pendente)}</strong></div>
+                <div style="background:#111c26;padding:10px;border-radius:10px;">Compensadas<br><strong>${formatarHorasRelatorio(l.horasCompensadas)}</strong></div>
+                <div style="background:#111c26;padding:10px;border-radius:10px;">Extras normais líquidas<br><strong>${formatarHorasRelatorio(l.extrasNormaisLiquidas)}</strong></div>
             </div>
             <div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:13px;">
-            <thead><tr><th style="text-align:left;padding:9px;border-bottom:1px solid #334155;">Data</th><th>Entrada</th><th>Saída</th><th>Trabalhado</th><th>Carga</th><th>Saldo</th><th>Valor extra</th></tr></thead><tbody>`;
+            <thead><tr><th style="text-align:left;padding:9px;border-bottom:1px solid #334155;">Data</th><th>Entrada</th><th>Saída</th><th>Trabalhado</th><th>Carga</th><th>Saldo</th><th>Valor bruto do dia</th></tr></thead><tbody>`;
         l.detalheDiario.forEach(item => {
             const saldo = item.excedenteDia > 0 ? `+${formatarHorasRelatorio(item.excedenteDia)}` : (item.pendenteDia > 0 ? `-${formatarHorasRelatorio(item.pendenteDia)}` : "0m");
             const pares = item.pares.length ? item.pares : [{entrada:"--:--",saida:"--:--"}];
@@ -2132,10 +2160,10 @@ function renderizarRelatorio(containerId = "container-relatorio") {
                 </tr>`;
             });
         });
-        html += `</tbody></table></div><div style="text-align:right;margin-top:10px;color:#cbd5e1;">Valor calculado (inclui feriados): <strong>${formatarMoeda(l.valorExtra)}</strong></div></div>`;
+        html += `</tbody></table></div><div style="text-align:right;margin-top:10px;color:#cbd5e1;">Abatimento por compensação: <strong>${formatarMoeda(l.valorCompensado)}</strong> • Feriados preservados: <strong>${formatarMoeda(l.valorFeriados)}</strong> • Valor final: <strong>${formatarMoeda(l.valorExtra)}</strong></div></div>`;
     }
     html += `<div style="border-top:1px solid #334155;padding-top:15px;margin-top:10px;"><strong style="color:#ffb000;">TOTAL DO RELATÓRIO</strong><br>
-        Dias trabalhados: ${d.totais.diasTrabalhados} • Trabalhadas: ${formatarHorasRelatorio(d.totais.trabalhadas)} • Previstas: ${formatarHorasRelatorio(d.totais.prevista)} • Extras: ${formatarHorasRelatorio(d.totais.excedenteHoras)} • Pendentes: ${formatarHorasRelatorio(d.totais.pendenteHoras)} • Valor extra: ${formatarMoeda(d.totais.valorExtra)}
+        Dias trabalhados: ${d.totais.diasTrabalhados} • Trabalhadas: ${formatarHorasRelatorio(d.totais.trabalhadas)} • Previstas: ${formatarHorasRelatorio(d.totais.prevista)} • Extras: ${formatarHorasRelatorio(d.totais.excedenteHoras)} • Pendentes: ${formatarHorasRelatorio(d.totais.pendenteHoras)} • Compensadas: ${formatarHorasRelatorio(d.totais.horasCompensadas)} • Pendentes após compensação: ${formatarHorasRelatorio(d.totais.pendenteResidual)} • Extras normais líquidas: ${formatarHorasRelatorio(d.totais.extrasNormaisLiquidas)} • Feriados: ${formatarMoeda(d.totais.valorFeriados)} • VALOR FINAL: ${formatarMoeda(d.totais.valorExtra)}
     </div><div style="display:flex;justify-content:space-between;margin-top:50px;color:#94a3b8;"><span>____________________________<br>Responsável / RH</span><span>____________________________<br>Colaborador (ciente)</span></div></div>`;
     container.innerHTML = html;
 }
@@ -2163,11 +2191,15 @@ function exportarParaPDF() {
             index===0?formatarMoeda(item.valorExtraDia):""
         ]));
     }));
-    docPdf.autoTable({startY:35,head:[["Data","Entrada","Saída","Trabalhado","Carga","Saldo","Valor extra"]],body:corpo,theme:"striped",headStyles:{fillColor:[180,115,0]},styles:{fontSize:8,cellPadding:3}});
+    docPdf.autoTable({startY:35,head:[["Data","Entrada","Saída","Trabalhado","Carga","Saldo","Valor bruto do dia"]],body:corpo,theme:"striped",headStyles:{fillColor:[180,115,0]},styles:{fontSize:8,cellPadding:3}});
     let y=docPdf.lastAutoTable.finalY+10;
     docPdf.setFontSize(10);
     docPdf.text(`Dias trabalhados: ${d.totais.diasTrabalhados}   Trabalhadas: ${formatarHorasRelatorio(d.totais.trabalhadas)}   Previstas: ${formatarHorasRelatorio(d.totais.prevista)}   Extras: ${formatarHorasRelatorio(d.totais.excedenteHoras)}   Pendentes: ${formatarHorasRelatorio(d.totais.pendenteHoras)}`,14,y);
-    docPdf.text(`Valor total calculado (inclui feriados): ${formatarMoeda(d.totais.valorExtra)}`,14,y+7);
+    const resumoFinanceiro = `Bruto: ${formatarMoeda(d.totais.valorExtraBruto)} | Abatimento: ${formatarMoeda(d.totais.valorCompensado)} | Feriados preservados: ${formatarMoeda(d.totais.valorFeriados)} | Final: ${formatarMoeda(d.totais.valorExtra)}`;
+    const linhasFinanceiras = docPdf.splitTextToSize(resumoFinanceiro, 265);
+    docPdf.text(linhasFinanceiras,14,y+7);
+    const resumoHoras = `Compensadas: ${formatarHorasRelatorio(d.totais.horasCompensadas)} | Pendentes após compensação: ${formatarHorasRelatorio(d.totais.pendenteResidual)} | Extras normais líquidas: ${formatarHorasRelatorio(d.totais.extrasNormaisLiquidas)}`;
+    docPdf.text(docPdf.splitTextToSize(resumoHoras,265),14,y+7+(linhasFinanceiras.length*5));
     docPdf.line(20,y+30,110,y+30); docPdf.text("Responsável / RH",20,y+36);
     docPdf.line(175,y+30,265,y+30); docPdf.text("Colaborador (ciente)",175,y+36);
     const paginas=docPdf.internal.getNumberOfPages();
@@ -2194,7 +2226,7 @@ function exportarParaCSV() {
     const d = dadosRelatorioAtual;
 
     const linhasCSV = [
-        ["Colaborador", "Horas Trabalhadas", "Horas Previstas", "Horas Pendentes", "Horas Extras", "Valor calculado (R$)"]
+        ["Colaborador", "Horas Trabalhadas", "Horas Previstas", "Horas Pendentes Originais", "Horas Extras Brutas", "Horas Compensadas", "Horas Pendentes após Compensação", "Extras Normais Líquidas", "Abatimento (R$)", "Valor Feriados (R$)", "Valor Bruto (R$)", "Valor Final (R$)"]
     ];
     d.linhas.forEach(l => {
         linhasCSV.push([
@@ -2203,6 +2235,12 @@ function exportarParaCSV() {
             l.prevista.toFixed(2).replace('.', ','),
             l.pendente.toFixed(2).replace('.', ','),
             l.excedente.toFixed(2).replace('.', ','),
+            l.horasCompensadas.toFixed(2).replace('.', ','),
+            l.pendenteResidual.toFixed(2).replace('.', ','),
+            l.extrasNormaisLiquidas.toFixed(2).replace('.', ','),
+            l.valorCompensado.toFixed(2).replace('.', ','),
+            l.valorFeriados.toFixed(2).replace('.', ','),
+            l.valorExtraBruto.toFixed(2).replace('.', ','),
             l.valorExtra.toFixed(2).replace('.', ',')
         ]);
     });
@@ -2212,6 +2250,12 @@ function exportarParaCSV() {
         d.totais.prevista.toFixed(2).replace('.', ','),
         d.totais.pendenteHoras.toFixed(2).replace('.', ','),
         d.totais.excedenteHoras.toFixed(2).replace('.', ','),
+        d.totais.horasCompensadas.toFixed(2).replace('.', ','),
+        d.totais.pendenteResidual.toFixed(2).replace('.', ','),
+        d.totais.extrasNormaisLiquidas.toFixed(2).replace('.', ','),
+        d.totais.valorCompensado.toFixed(2).replace('.', ','),
+        d.totais.valorFeriados.toFixed(2).replace('.', ','),
+        d.totais.valorExtraBruto.toFixed(2).replace('.', ','),
         d.totais.valorExtra.toFixed(2).replace('.', ',')
     ]);
 
