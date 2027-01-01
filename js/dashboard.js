@@ -651,7 +651,8 @@ document.addEventListener("DOMContentLoaded", () => {
                         const secaoRelatorio = document.getElementById("secao-relatorio-semanal");
                         const horarioAtual = obterAgoraSaoPaulo();
                         if (secaoRelatorio?.dataset.aguardando === "true" &&
-                            horarioAtual.data.getDay() === 1 && horarioAtual.hora >= 9) {
+                            ((horarioAtual.data.getDay() === 0) ||
+                             (horarioAtual.data.getDay() === 1 && horarioAtual.hora >= 9))) {
                             carregarRelatorioSemanalColaborador();
                         }
                     }, 30000);
@@ -690,6 +691,7 @@ document.addEventListener("DOMContentLoaded", () => {
             btnSaida.disabled = false;
             if (!permitido) return;
             await registrarPonto("Saída", usuarioLogadoUid);
+            await carregarRelatorioSemanalColaborador();
             carregarHistorico(usuarioLogadoUid);
             if (ehAdmin) carregarPainelAdmin();
         });
@@ -1938,6 +1940,31 @@ function obterDataISOlocal(data) {
     return `${ano}-${mes}-${dia}`;
 }
 
+function obterDataISOemSaoPaulo(data) {
+    const partes = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "America/Sao_Paulo",
+        year: "numeric", month: "2-digit", day: "2-digit"
+    }).formatToParts(data);
+    const valores = Object.fromEntries(partes.map(parte => [parte.type, parte.value]));
+    return `${valores.year}-${valores.month}-${valores.day}`;
+}
+
+async function existeUltimaSaidaNoDomingo(uid, dataDomingoISO) {
+    const consulta = query(collection(db, "batidas"), where("uid", "==", uid));
+    const snapshot = await getDocs(consulta);
+    const batidasDoDomingo = [];
+
+    snapshot.forEach((docSnap) => {
+        const batida = docSnap.data();
+        if (batida.data && obterDataISOemSaoPaulo(new Date(batida.data)) === dataDomingoISO) {
+            batidasDoDomingo.push(batida);
+        }
+    });
+
+    batidasDoDomingo.sort((a, b) => new Date(a.data) - new Date(b.data));
+    return batidasDoDomingo.length > 0 && batidasDoDomingo[batidasDoDomingo.length - 1].tipo === "Saída";
+}
+
 async function carregarRelatorioSemanalColaborador() {
     const secao = document.getElementById("secao-relatorio-semanal");
     const status = document.getElementById("status-relatorio-semanal");
@@ -1946,13 +1973,29 @@ async function carregarRelatorioSemanalColaborador() {
 
     secao.style.display = "block";
     const horarioBrasil = obterAgoraSaoPaulo();
-    const agora = horarioBrasil.data;
-    const segundaAntesDaSemanaAtual = (agora.getDay() + 6) % 7;
-    const inicioSemanaAtual = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() - segundaAntesDaSemanaAtual);
-    const liberacaoSegunda = agora.getDay() === 1 && horarioBrasil.hora < 9;
+    const hojeISO = obterDataISOemSaoPaulo(new Date());
+    const hoje = new Date(`${hojeISO}T12:00:00`);
+    const diaSemana = hoje.getDay();
+    const inicioSemanaAtual = new Date(hoje);
+    inicioSemanaAtual.setDate(inicioSemanaAtual.getDate() - ((diaSemana + 6) % 7));
+
+    const domingoComSaida = diaSemana === 0
+        ? await existeUltimaSaidaNoDomingo(usuarioLogadoUid, hojeISO)
+        : false;
+    const liberacaoSegunda = diaSemana === 1 && horarioBrasil.hora < 9;
+
     if (liberacaoSegunda) {
         secao.dataset.aguardando = "true";
-        status.textContent = "O novo relatório da semana anterior será liberado hoje às 9h.";
+        status.textContent = "O relatório da semana anterior será liberado hoje às 9h.";
+        container.innerHTML = "";
+        document.getElementById("btnBaixarRelatorioSemanalPDF").style.display = "none";
+        document.getElementById("btnBaixarRelatorioSemanalImagem").style.display = "none";
+        return;
+    }
+
+    if (diaSemana === 0 && !domingoComSaida) {
+        secao.dataset.aguardando = "true";
+        status.textContent = "O relatório será liberado automaticamente após o registro da última saída de domingo.";
         container.innerHTML = "";
         document.getElementById("btnBaixarRelatorioSemanalPDF").style.display = "none";
         document.getElementById("btnBaixarRelatorioSemanalImagem").style.display = "none";
@@ -1960,14 +2003,25 @@ async function carregarRelatorioSemanalColaborador() {
     }
 
     secao.dataset.aguardando = "false";
-    const inicio = new Date(inicioSemanaAtual);
-    inicio.setDate(inicio.getDate() - 7);
-    const fim = new Date(inicioSemanaAtual);
-    fim.setDate(fim.getDate() - 1);
+    let inicio;
+    let fim;
+    let mensagemDisponibilidade;
+
+    if (diaSemana === 0 && domingoComSaida) {
+        inicio = new Date(inicioSemanaAtual);
+        fim = new Date(hoje);
+        mensagemDisponibilidade = "disponível após a última saída de domingo";
+    } else {
+        inicio = new Date(inicioSemanaAtual);
+        inicio.setDate(inicio.getDate() - 7);
+        fim = new Date(inicioSemanaAtual);
+        fim.setDate(fim.getDate() - 1);
+        mensagemDisponibilidade = "disponível desde segunda-feira às 9h";
+    }
 
     const inicioISO = obterDataISOlocal(inicio);
     const fimISO = obterDataISOlocal(fim);
-    status.textContent = `Período: ${inicio.toLocaleDateString("pt-BR")} a ${fim.toLocaleDateString("pt-BR")} • disponível desde segunda-feira às 9h.`;
+    status.textContent = `Período: ${inicio.toLocaleDateString("pt-BR")} a ${fim.toLocaleDateString("pt-BR")} • ${mensagemDisponibilidade}.`;
 
     const btnPDF = document.getElementById("btnBaixarRelatorioSemanalPDF");
     const btnImagem = document.getElementById("btnBaixarRelatorioSemanalImagem");
